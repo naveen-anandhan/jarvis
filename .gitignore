@@ -1,0 +1,20 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Downloaded speech models & temp audio
+models/
+*.mp3
+*.wav
+
+# Secrets / local config
+.env
+*.log
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
