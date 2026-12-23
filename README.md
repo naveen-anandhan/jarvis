@@ -26,23 +26,26 @@ ollama serve
 
 ## Usage
 
-### Voice mode ("Hey Jarvis")
+### Voice mode + Animated HUD ("Hey Jarvis")
 ```bash
-.venv/bin/python jarvis.py
+.venv/bin/python jarvis.py --ui
 ```
+Opens a glowing Arc Reactor overlay window (`http://127.0.0.1:8765`) in app mode that reacts live as you say **"Hey Jarvis"** (`STANDBY` → `LISTENING` → `PROCESSING` → `RESPONDING` → `CONFIRM`). You can also type commands directly inside the HUD.
+
+### Text mode + HUD (no microphone required)
+```bash
+.venv/bin/python jarvis.py --ui --text
+```
+
+### Terminal-only modes
+- Voice mode without UI: `.venv/bin/python jarvis.py`
+- Text mode without UI: `.venv/bin/python jarvis.py --text`
+- Single command: `.venv/bin/python jarvis.py --once "what time is it"`
+
 Optional flags:
 - `--online-stt` — Uses free Google Web Speech for higher command accuracy (wake word stays 100% offline).
 - `--no-tts` — Text output only (no spoken replies).
-
-### Text mode (no microphone required)
-```bash
-.venv/bin/python jarvis.py --text
-```
-
-### Single command mode
-```bash
-.venv/bin/python jarvis.py --once "what time is it"
-```
+- `--port 8765` — Change the local HUD server port.
 
 ## Example Commands
 

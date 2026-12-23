@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>J.A.R.V.I.S.</title>
+<style>
+  :root {
+    --bg: #02070f;
+    --panel: rgba(6, 22, 40, 0.72);
+    --border: rgba(0, 212, 255, 0.22);
+    --text: #dff8ff;
+    --muted: rgba(160, 224, 245, 0.62);
+    --accent: #00d4ff;
+    --accent-2: #0077b6;
+    --glow: rgba(0, 212, 255, 0.55);
+    --pulse-speed: 3.4s;
+    --spin-speed: 22s;
+  }
+
+  body[data-state="idle"] {
+    --accent: #00d4ff;
+    --accent-2: #0077b6;
+    --glow: rgba(0, 212, 255, 0.42);
+    --pulse-speed: 3.6s;
+    --spin-speed: 26s;
+  }
+  body[data-state="listening"] {
+    --accent: #00f5d4;
+    --accent-2: #00bbf9;
+    --glow: rgba(0, 245, 212, 0.78);
+    --pulse-speed: 1.05s;
+    --spin-speed: 10s;
+  }
+  body[data-state="thinking"] {
+    --accent: #ffb703;
+    --accent-2: #00d4ff;
+    --glow: rgba(255, 183, 3, 0.68);
+    --pulse-speed: 0.75s;
+    --spin-speed: 3.2s;
+  }
+  body[data-state="speaking"] {
+    --accent: #64e9ff;
+    --accent-2: #00f5d4;
+    --glow: rgba(100, 233, 255, 0.85);
+    --pulse-speed: 0.6s;
+    --spin-speed: 8s;
+  }
+  body[data-state="confirm"] {
+    --accent: #ff9f1c;
+    --accent-2: #ff5400;
+    --glow: rgba(255, 159, 28, 0.8);
+    --pulse-speed: 0.9s;
+    --spin-speed: 14s;
+  }
+  body[data-state="error"] {
+    --accent: #ff4d6d;
+    --accent-2: #c9184a;
+    --glow: rgba(255, 77, 109, 0.78);
+    --pulse-speed: 0.65s;
+    --spin-speed: 18s;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 44%, rgba(0, 120, 180, 0.14) 0%, rgba(2, 7, 15, 0) 52%),
+      radial-gradient(circle at 50% 50%, #031021 0%, var(--bg) 70%);
+    color: var(--text);
+    font-family: "Inter", "Ubuntu", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+
+  /* Subtle HUD grid overlay */
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: radial-gradient(circle at 50% 46%, rgba(0,0,0,0.8) 0%, transparent 72%);
+    pointer-events: none;
+  }
+
+  #particles {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 20px 28px 24px;
+    justify-content: space-between;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent);
+    font-weight: 700;
+    text-shadow: 0 0 12px var(--glow);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent), 0 0 18px var(--glow);
+    animation: blink var(--pulse-speed) ease-in-out infinite;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .icon-btn {
+    background: rgba(0, 212, 255, 0.06);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .icon-btn:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 212, 255, 0.25);
+  }
+
+  /* Center Reactor Stage */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .reactor-wrap {
+    position: relative;
+    width: min(320px, 42vh);
+    height: min(320px, 42vh);
+    display: grid;
+    place-items: center;
+  }
+
+  .reactor-halo {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--glow) 0%, rgba(0, 212, 255, 0.08) 46%, transparent 72%);
+    filter: blur(18px);
+    opacity: 0.7;
+    animation: breathe var(--pulse-speed) ease-in-out infinite;
+    transition: background 0.35s ease;
+  }
+
+  svg.reactor {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 12px var(--glow));
+    transition: filter 0.35s ease;
+  }
+
+  .spin-cw {
+    transform-origin: 150px 150px;
+    animation: spinCW var(--spin-speed) linear infinite;
+  }
+  .spin-ccw {
+    transform-origin: 150px 150px;
+    animation: spinCCW calc(var(--spin-speed) * 0.7) linear infinite;
+  }
+  .spin-slow {
+    transform-origin: 150px 150px;
+    animation: spinCW calc(var(--spin-speed) * 2.1) linear infinite;
+  }
+
+  .core-pulse {
+    transform-origin: 150px 150px;
+    animation: corePulse var(--pulse-speed) ease-in-out infinite;
+  }
+
+  .stroke-main { stroke: var(--accent); transition: stroke 0.3s ease; }
+  .stroke-sub { stroke: var(--accent-2); transition: stroke 0.3s ease; }
+  .fill-main { fill: var(--accent); transition: fill 0.3s ease; }
+
+  /* Waveform overlay inside bottom of reactor */
+  .wave-bars {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 52px;
+    pointer-events: none;
+  }
+  .wave-bars span {
+    width: 4px;
+    height: 10px;
+    border-radius: 4px;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--glow);
+    opacity: 0.55;
+    transition: background 0.3s ease;
+    animation: waveIdle 2.2s ease-in-out infinite;
+  }
+  body[data-state="listening"] .wave-bars span,
+  body[data-state="speaking"] .wave-bars span {
+    opacity: 1;
+    animation: waveActive 0.55s ease-in-out infinite;
+  }
+  body[data-state="thinking"] .wave-bars span {
+    opacity: 0.9;
+    animation: waveThink 0.9s ease-in-out infinite;
+  }
+  .wave-bars span:nth-child(1) { animation-delay: 0.00s; }
+  .wave-bars span:nth-child(2) { animation-delay: 0.12s; }
+  .wave-bars span:nth-child(3) { animation-delay: 0.24s; }
+  .wave-bars span:nth-child(4) { animation-delay: 0.08s; }
+  .wave-bars span:nth-child(5) { animation-delay: 0.20s; }
+  .wave-bars span:nth-child(6) { animation-delay: 0.32s; }
+  .wave-bars span:nth-child(7) { animation-delay: 0.15s; }
+  .wave-bars span:nth-child(8) { animation-delay: 0.05s; }
+  .wave-bars span:nth-child(9) { animation-delay: 0.27s; }
+
+  .status-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.38em;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 16px var(--glow);
+    transition: color 0.3s ease;
+  }
+
+  /* Live captions */
+  .captions {
+    width: min(760px, 92%);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 76px;
+  }
+  .heard {
+    font-size: 14px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    min-height: 20px;
+  }
+  .reply {
+    font-size: clamp(17px, 2.3vw, 22px);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text);
+    text-shadow: 0 0 18px rgba(0, 212, 255, 0.22);
+    white-space: pre-wrap;
+    max-height: 112px;
+    overflow-y: auto;
+    user-select: text;
+  }
+
+  /* Confirm action box */
+  .confirm-bar {
+    display: none;
+    gap: 12px;
+    align-items: center;
+    background: rgba(40, 20, 4, 0.72);
+    border: 1px solid rgba(255, 159, 28, 0.55);
+    border-radius: 12px;
+    padding: 10px 16px;
+    box-shadow: 0 0 24px rgba(255, 159, 28, 0.25);
+  }
+  body[data-state="confirm"] .confirm-bar { display: flex; }
+  .confirm-cmd {
+    font-family: ui-monospace, "JetBrains Mono", monospace;
+    font-size: 13px;
+    color: #ffd166;
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 7px 15px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-yes { background: #ff9f1c; color: #160b00; }
+  .btn-no { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+
+  /* Bottom command input */
+  footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .input-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(680px, 94%);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 8px 7px 20px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 212, 255, 0.05);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .input-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 22px rgba(0, 212, 255, 0.22);
+  }
+  .input-bar input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 15px;
+    user-select: text;
+  }
+  .input-bar input::placeholder {
+    color: rgba(160, 224, 245, 0.42);
+  }
+  .send-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #02101d;
+    border: none;
+    border-radius: 999px;
+    padding: 9px 20px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 0 16px var(--glow);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+  .send-btn:hover { transform: scale(1.03); filter: brightness(1.1); }
+  .hint {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: rgba(160, 224, 245, 0.45);
+  }
+
+  /* Slide-over history drawer */
+  .history-drawer {
+    position: fixed;
+    top: 62px;
+    right: 22px;
+    width: min(340px, 86vw);
+    max-height: calc(100vh - 165px);
+    background: rgba(3, 14, 28, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    backdrop-filter: blur(18px);
+    overflow-y: auto;
+    transform: translateX(120%);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 10;
+    user-select: text;
+  }
+  .history-drawer.open { transform: translateX(0); }
+  .history-drawer h3 {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .hist-item {
+    border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+    padding: 8px 0;
+    font-size: 13px;
+    line-height: 1.38;
+  }
+  .hist-role {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .hist-item.user .hist-role { color: #00f5d4; }
+  .hist-item.jarvis .hist-role { color: var(--accent); }
+
+  @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+  @keyframes breathe {
+    0%, 100% { transform: scale(0.95); opacity: 0.55; }
+    50% { transform: scale(1.08); opacity: 0.9; }
+  }
+  @keyframes corePulse {
+    0%, 100% { transform: scale(0.96); opacity: 0.85; }
+    50% { transform: scale(1.05); opacity: 1; }
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+  @keyframes waveIdle {
+    0%, 100% { height: 6px; }
+    50% { height: 14px; }
+  }
+  @keyframes waveActive {
+    0%, 100% { height: 10px; }
+    50% { height: 46px; }
+  }
+  @keyframes waveThink {
+    0%, 100% { height: 12px; }
+    50% { height: 28px; }
+  }
+</style>
+</head>
+<body data-state="idle">
+  <div class="grid-bg"></div>
+  <canvas id="particles"></canvas>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="dot"></span>
+        <span>J.A.R.V.I.S.</span>
+        <span id="modeBadge" style="opacity:0.55;font-weight:400;"></span>
+      </div>
+      <div class="header-right">
+        <span id="clock">--:--:--</span>
+        <button class="icon-btn" id="histToggle" type="button">Log</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="reactor-wrap">
+        <div class="reactor-halo"></div>
+        <svg class="reactor" viewBox="0 0 300 300" aria-label="Jarvis Arc Reactor">
+          <!-- Outer slow tick ring -->
+          <g class="spin-slow">
+            <circle cx="150" cy="150" r="140" fill="none" class="stroke-sub" stroke-width="1" stroke-dasharray="2 10" opacity="0.65" />
+            <circle cx="150" cy="150" r="132" fill="none" class="stroke-main" stroke-width="1.5" stroke-dasharray="28 18 6 18" opacity="0.5" />
+          </g>
+          <!-- Outer segmented arc -->
+          <g class="spin-cw">
+            <circle cx="150" cy="150" r="118" fill="none" class="stroke-main" stroke-width="5" stroke-dasharray="62 24 22 24" stroke-linecap="round" opacity="0.88" />
+            <circle cx="150" cy="150" r="106" fill="none" class="stroke-sub" stroke-width="1.5" stroke-dasharray="4 8" opacity="0.7" />
+          </g>
+          <!-- Middle counter-rotating ring -->
+          <g class="spin-ccw">
+            <circle cx="150" cy="150" r="92" fill="none" class="stroke-main" stroke-width="3" stroke-dasharray="44 16 14 16" stroke-linecap="round" opacity="0.92" />
+            <circle cx="150" cy="150" r="78" fill="none" class="stroke-sub" stroke-width="8" stroke-dasharray="10 14" opacity="0.35" />
+          </g>
+          <!-- Core ring -->
+          <g class="core-pulse">
+            <circle cx="150" cy="150" r="64" fill="rgba(0, 212, 255, 0.08)" class="stroke-main" stroke-width="2.5" opacity="0.95" />
+            <circle cx="150" cy="150" r="52" fill="rgba(2, 12, 24, 0.72)" class="stroke-sub" stroke-width="1" opacity="0.8" />
+          </g>
+        </svg>
+        <div class="wave-bars" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <div class="status-label" id="statusLabel">STANDBY</div>
+
+      <div class="captions">
+        <div class="heard" id="heardText"></div>
+        <div class="reply" id="replyText">Systems online. Ready for your command.</div>
+      </div>
+
+      <div class="confirm-bar" id="confirmBar">
+        <span class="confirm-cmd" id="confirmCmd"></span>
+        <button class="btn btn-yes" id="confirmYes" type="button">Confirm</button>
+        <button class="btn btn-no" id="confirmNo" type="button">Cancel</button>
+      </div>
+    </main>
+
+    <footer>
+      <form class="input-bar" id="cmdForm" autocomplete="off">
+        <input id="cmdInput" type="text" placeholder="Type a command for Jarvis (e.g. open chrome, set volume to 50)..." />
+        <button class="send-btn" type="submit">Send</button>
+      </form>
+      <div class="hint" id="hintText">Say "Hey Jarvis" or type below · Ctrl+C in terminal to stop</div>
+    </footer>
+  </div>
+
+  <aside class="history-drawer" id="historyDrawer">
+    <h3>Session Log</h3>
+    <div id="historyList"></div>
+  </aside>
+
+<script>
+  const body = document.body;
+  const statusLabel = document.getElementById("statusLabel");
+  const heardText = document.getElementById("heardText");
+  const replyText = document.getElementById("replyText");
+  const confirmCmd = document.getElementById("confirmCmd");
+  const modeBadge = document.getElementById("modeBadge");
+  const hintText = document.getElementById("hintText");
+  const historyList = document.getElementById("historyList");
+  const historyDrawer = document.getElementById("historyDrawer");
+  const cmdForm = document.getElementById("cmdForm");
+  const cmdInput = document.getElementById("cmdInput");
+
+  const LABELS = {
+    idle: "STANDBY",
+    listening: "LISTENING",
+    thinking: "PROCESSING",
+    speaking: "RESPONDING",
+    confirm: "CONFIRM ACTION",
+    error: "ERROR",
+  };
+
+  function applyState(s) {
+    const st = s.state || "idle";
+    body.dataset.state = st;
+    statusLabel.textContent = s.label || LABELS[st] || st.toUpperCase();
+    if (typeof s.heard === "string") {
+      heardText.textContent = s.heard ? `You: "${s.heard}"` : "";
+    }
+    if (typeof s.reply === "string" && s.reply.length > 0) {
+      replyText.textContent = s.reply;
+    }
+    if (s.pending_command) {
+      confirmCmd.textContent = s.pending_command;
+    }
+    if (s.mode) {
+      modeBadge.textContent = `· ${s.mode.toUpperCase()} MODE`;
+      hintText.textContent = s.mode === "voice"
+        ? 'Say "Hey Jarvis" or type below · Ctrl+C in terminal to stop'
+        : "Type a command below and press Enter · Ctrl+C in terminal to stop";
+    }
+    if (Array.isArray(s.history)) {
+      historyList.innerHTML = "";
+      [...s.history].reverse().forEach((item) => {
+        const div = document.createElement("div");
+        div.className = `hist-item ${item.role}`;
+        const role = document.createElement("div");
+        role.className = "hist-role";
+        role.textContent = item.role === "user" ? "You" : "Jarvis";
+        const text = document.createElement("div");
+        text.textContent = item.text;
+        div.appendChild(role);
+        div.appendChild(text);
+        historyList.appendChild(div);
+      });
+    }
+  }
+
+  // Live clock
+  const clockEl = document.getElementById("clock");
+  function updateClock() {
+    clockEl.textContent = new Date().toLocaleTimeString([], { hour12: false });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // History drawer
+  document.getElementById("histToggle").addEventListener("click", () => {
+    historyDrawer.classList.toggle("open");
+  });
+
+  // Command submission
+  cmdForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = cmdInput.value.trim();
+    if (!text) return;
+    cmdInput.value = "";
+    try {
+      await fetch("/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+    } catch (err) {
+      applyState({ state: "error", reply: "Connection to Jarvis lost." });
+    }
+  });
+
+  // Confirm buttons
+  async function sendConfirm(approved) {
+    try {
+      await fetch("/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved }),
+      });
+    } catch (_) {}
+  }
+  document.getElementById("confirmYes").addEventListener("click", () => sendConfirm(true));
+  document.getElementById("confirmNo").addEventListener("click", () => sendConfirm(false));
+
+  // Initial fetch + SSE live stream
+  fetch("/state").then((r) => r.json()).then(applyState).catch(() => {});
+  const es = new EventSource("/events");
+  es.onmessage = (e) => {
+    try { applyState(JSON.parse(e.data)); } catch (_) {}
+  };
+  es.onerror = () => {
+    statusLabel.textContent = "RECONNECTING";
+  };
+
+  // Subtle ambient orbital particle canvas
+  const canvas = document.getElementById("particles");
+  const ctx = canvas.getContext("2d");
+  let w = 0, h = 0;
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const pts = Array.from({ length: 42 }, (_, i) => ({
+    angle: (Math.PI * 2 * i) / 42 + Math.random() * 0.2,
+    radius: 170 + Math.random() * 140,
+    speed: (0.001 + Math.random() * 0.002) * (Math.random() < 0.5 ? 1 : -1),
+    size: 1 + Math.random() * 1.8,
+  }));
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+    const st = body.dataset.state;
+    const mult = st === "thinking" ? 4.5 : st === "speaking" || st === "listening" ? 2.6 : 1;
+    const color = getComputedStyle(body).getPropertyValue("--accent").trim() || "#00d4ff";
+    const cx = w / 2, cy = h * 0.45;
+    ctx.fillStyle = color;
+    for (const p of pts) {
+      p.angle += p.speed * mult;
+      const x = cx + Math.cos(p.angle) * p.radius;
+      const y = cy + Math.sin(p.angle) * p.radius * 0.92;
+      ctx.globalAlpha = 0.22 + (Math.sin(p.angle * 3) + 1) * 0.16;
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>
